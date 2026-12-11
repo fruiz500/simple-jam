@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="26" fill="#0f172a"/>
+  <rect x="8" y="8" width="112" height="112" rx="20" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <!-- Clean measure bars -->
+  <line x1="22" y1="30" x2="22" y2="98" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="64" y1="34" x2="64" y2="94" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+  <line x1="102" y1="30" x2="102" y2="98" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="108" y1="30" x2="108" y2="98" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <!-- Beamed eighth notes -->
+  <path d="M47 78 V42 L85 36 V72" fill="none" stroke="#f8fafc" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="47" y1="52" x2="85" y2="46" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+  <ellipse cx="40" cy="80" rx="10" ry="7.5" transform="rotate(-18 40 80)" fill="#f8fafc"/>
+  <ellipse cx="78" cy="74" rx="10" ry="7.5" transform="rotate(-18 78 74)" fill="#38bdf8"/>
+</svg>

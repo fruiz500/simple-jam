@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<!--
+  Simple Tracks — Offline-First Backing Track Generator (simple-apps.org)
+  Copyright (C) 2026 Francisco Ruiz
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Simple Tracks — Free, offline-first backing track generator for musical improvisation." />
+  <title>Simple Tracks — Backing Track Generator</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <div class="drop-overlay-card">
+      <div class="drop-overlay-title">Drop file to load</div>
+      <div class="drop-overlay-sub">.sf2 / .sf3 SoundFont · .sty / .prs / .mid Style · .strack Chart · iReal Pro page (.html)</div>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-group header-brand">
+      <img src="./icon.svg" alt="" class="brand-icon" width="26" height="26" />
+      <h1 class="brand-title">Simple Tracks</h1>
+    </div>
+
+    <div class="header-group header-transport">
+      <button id="playBtn" class="btn btn-primary" type="button" title="Play / Stop (Space)" aria-label="Play or Stop">
+        <span id="playBtnIcon" aria-hidden="true">▶</span>
+        <span id="playBtnLabel">Play</span>
+      </button>
+      <button id="loopBtn" class="btn btn-toggle" type="button" aria-pressed="true" title="Toggle Loop">Loop</button>
+      <button id="countInBtn" class="btn btn-toggle" type="button" aria-pressed="true" title="1-Bar Count-in Click">Count-in</button>
+
+      <div class="control-cluster" title="Tempo (BPM)">
+        <label for="bpmInput" class="sr-only">Tempo BPM</label>
+        <input id="bpmInput" class="input-num" type="number" min="30" max="280" value="132" aria-label="Tempo in BPM" />
+        <span class="unit-label">BPM</span>
+        <button id="tapTempoBtn" class="btn btn-xs" type="button" title="Tap Tempo">Tap</button>
+      </div>
+    </div>
+
+    <div class="header-group header-harmony">
+      <div class="control-cluster" title="Declared Song Key">
+        <span class="cluster-label">Key</span>
+        <label for="keyRootSelect" class="sr-only">Key Root</label>
+        <select id="keyRootSelect" class="select-compact" aria-label="Song Key Root"></select>
+        <label for="keyModeSelect" class="sr-only">Key Mode</label>
+        <select id="keyModeSelect" class="select-compact" aria-label="Song Key Mode">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+        </select>
+      </div>
+
+      <div class="control-cluster" title="Transpose (all non-drum tracks)">
+        <span class="cluster-label">Trans</span>
+        <button id="transDownBtn" class="btn btn-xs" type="button" aria-label="Transpose down 1 semitone">-1</button>
+        <button id="transResetBtn" class="btn btn-xs btn-mono" type="button" title="Reset transpose to 0">0</button>
+        <button id="transUpBtn" class="btn btn-xs" type="button" aria-label="Transpose up 1 semitone">+1</button>
+      </div>
+    </div>
+
+    <div class="header-group header-actions">
+      <div class="popover-anchor">
+        <button id="sf2PillBtn" class="pill-btn" type="button" title="Manage local SoundFont">
+          <span id="sf2Dot" class="status-dot dot-builtin"></span>
+          <span id="sf2PillText">Built-in Synth</span>
+        </button>
+        <div id="sf2Popover" class="popover-panel" hidden>
+          <div class="popover-title">SoundFont (.sf2 / .sf3)</div>
+          <div id="sf2StatusDetail" class="popover-note">Using the built-in synth.</div>
+          <div id="sf2VendorNotice" class="inline-notice" hidden></div>
+          <div class="popover-actions">
+            <button id="loadSf2Btn" class="btn btn-primary btn-sm" type="button">Load SoundFont…</button>
+            <button id="clearSf2Btn" class="btn btn-sm" type="button" hidden>Remove SoundFont</button>
+          </div>
+          <p class="popover-hint">Any General MIDI <code>.sf2</code> or compressed <code>.sf3</code> SoundFont. Kept in this browser for offline use. You can also drag &amp; drop it anywhere.</p>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button id="saveChartBtn" class="btn btn-sm" type="button" title="Save chart (.strack)">Save</button>
+        <button id="loadChartBtn" class="btn btn-sm" type="button" title="Open chart (.strack)">Load</button>
+      </div>
+
+      <div class="popover-anchor">
+        <button id="exportMenuBtn" class="btn btn-sm" type="button" title="Export MIDI or WAV">Export ▾</button>
+        <div id="exportPopover" class="popover-panel" hidden>
+          <div class="popover-title">Export Track</div>
+          <label class="popover-row">
+            <span>Choruses</span>
+            <select id="exportRepeatsSelect" class="select-compact">
+              <option value="1">1 chorus</option>
+              <option value="2" selected>2 choruses</option>
+              <option value="3">3 choruses</option>
+              <option value="4">4 choruses</option>
+            </select>
+          </label>
+          <label class="popover-row">
+            <span>Range</span>
+            <select id="exportScopeSelect" class="select-compact">
+              <option value="full">Full Chart</option>
+              <option value="loop">Active Loop</option>
+            </select>
+          </label>
+          <div class="popover-actions">
+            <button id="exportMidiBtn" class="btn btn-sm" type="button">Export MIDI (.mid)</button>
+            <button id="exportWavBtn" class="btn btn-primary btn-sm" type="button">Export WAV (.wav)</button>
+          </div>
+          <div id="wavProgressWrap" class="progress-wrap" hidden>
+            <div class="progress-track"><div id="wavProgressBar" class="progress-bar"></div></div>
+            <div id="wavProgressLabel" class="progress-label">Rendering audio…</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="themeToggleBtn" class="btn btn-icon" type="button" title="Toggle Light / Dark theme" aria-label="Toggle Theme">☀</button>
+      <button id="helpBtn" class="btn btn-icon" type="button" title="Help &amp; License (?)" aria-label="Help">?</button>
+    </div>
+  </header>
+
+  <section class="style-strip" aria-label="Style and chart selection">
+    <div class="style-strip-group">
+      <label for="styleSelect" class="strip-label">Style</label>
+      <select id="styleSelect" class="select-med" aria-label="Select backing style"></select>
+      <button id="loadStyleBtn" class="btn btn-sm" type="button" title="Import a Yamaha style (.sty, .prs, .bcs, .sst, .fps, .pst, .pcs) or a Standard MIDI file">Load .sty / .mid</button>
+
+      <div id="sourceRootWrap" class="source-root-wrap" hidden>
+        <label for="sourceRootSelect" class="strip-label" title="Override source chord root for imported .mid/.sty styles">Source Root</label>
+        <select id="sourceRootSelect" class="select-compact" aria-label="Style source root override"></select>
+        <span id="casmBadge" class="mini-badge" hidden>CASM</span>
+      </div>
+    </div>
+
+    <div class="style-strip-group">
+      <label for="sampleChartSelect" class="strip-label">Samples</label>
+      <select id="sampleChartSelect" class="select-med" aria-label="Load sample chart">
+        <option value="">Sample Charts…</option>
+      </select>
+      <button id="songsBtn" class="btn btn-sm" type="button" title="Song lists imported from iReal Pro">Songs…</button>
+      <button id="midiBtn" class="btn btn-sm" type="button" title="MIDI control surface and MIDI output" hidden>MIDI…</button>
+
+      <button id="mixerToggleBtn" class="btn btn-sm btn-toggle" type="button" aria-expanded="false" aria-controls="mixerDrawer">
+        Mixer (<span id="mixerCount">4</span>)
+      </button>
+    </div>
+  </section>
+
+  <section class="arranger-strip" aria-label="Arranger controls">
+    <div class="arr-buttons">
+      <button id="acmpBtn" class="arr-btn" type="button" aria-pressed="false" title="Accompaniment: the chords you play on your MIDI keyboard start the band and drive it">ACMP</button>
+      <span class="arr-sep" aria-hidden="true"></span>
+      <button id="introBtn" class="arr-btn" type="button" aria-pressed="false">Intro</button>
+      <span class="arr-sep" aria-hidden="true"></span>
+      <button id="varABtn" class="arr-btn arr-var" type="button" aria-pressed="false" title="Main A">A</button>
+      <button id="varBBtn" class="arr-btn arr-var" type="button" aria-pressed="false" title="Main B">B</button>
+      <button id="varCBtn" class="arr-btn arr-var" type="button" aria-pressed="false" title="Main C">C</button>
+      <button id="varDBtn" class="arr-btn arr-var" type="button" aria-pressed="false" title="Main D">D</button>
+      <button id="chartVarBtn" class="arr-btn" type="button" aria-pressed="true" title="Follow the chart's section letters">Chart</button>
+      <span class="arr-sep" aria-hidden="true"></span>
+      <button id="fillBtn" class="arr-btn" type="button" aria-pressed="false" title="Play a fill in the next bar">Fill</button>
+      <button id="endingBtn" class="arr-btn" type="button" aria-pressed="false">Ending</button>
+    </div>
+    <div class="arr-sliders">
+      <label class="arr-slider"><span>Vol</span><input id="masterVolSlider" type="range" min="0" max="127" value="117" aria-label="Master volume" /></label>
+      <label class="arr-slider" id="drumsSliderWrap"><span>Drums</span><input id="drumsVolSlider" type="range" min="0" max="127" value="100" aria-label="Drums volume" /></label>
+      <label class="arr-slider" id="bassSliderWrap"><span>Bass</span><input id="bassVolSlider" type="range" min="0" max="127" value="100" aria-label="Bass volume" /></label>
+      <label class="arr-slider" id="chordsSliderWrap"><span>Chords</span><input id="chordsVolSlider" type="range" min="0" max="127" value="100" aria-label="Chord parts volume" /></label>
+      <label class="arr-slider"><span>Reverb</span><input id="reverbSlider" type="range" min="0" max="127" value="64" aria-label="Reverb amount" /></label>
+    </div>
+  </section>
+
+  <div id="toastBanner" class="toast-banner" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button id="toastCloseBtn" class="btn-ghost-close" type="button" aria-label="Dismiss notice">×</button>
+  </div>
+
+  <main class="main-workspace">
+    <section class="stand-banner" aria-label="Active chord display">
+      <div class="stand-title-col">
+        <label for="songTitleInput" class="sr-only">Song Title</label>
+        <input id="songTitleInput" class="song-title-input" type="text" value="Jazz ii-V-I Turnaround in C" maxlength="80" placeholder="Untitled Chart" />
+        <div class="stand-meta">
+          <span id="effectiveKeyBadge" class="meta-pill">C Major</span>
+          <span id="timeSigBadge" class="meta-pill">4/4</span>
+          <span id="barCounterText" class="meta-text">Bar 1 / 16</span>
+          <span id="liveBadge" class="meta-pill live-badge" hidden></span>
+        </div>
+      </div>
+
+      <div class="stand-chord-col">
+        <div class="now-playing-box">
+          <span class="now-label" id="nowLabel">Now</span>
+          <div id="currentChordDisplay" class="current-chord-big">Cmaj7</div>
+        </div>
+        <div class="next-chord-box">
+          <span class="now-label">Next</span>
+          <div id="nextChordDisplay" class="next-chord-preview">A7b9</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="chart-toolbar">
+      <div class="chart-toolbar-left">
+        <button id="addBarsBtn" class="btn btn-sm" type="button">+ Add 4 Bars</button>
+        <button id="dupSectionBtn" class="btn btn-sm" type="button" title="Duplicate the last 4 bars or current section">Duplicate Section</button>
+        <button id="setLoopModeBtn" class="btn btn-sm btn-toggle" type="button" aria-pressed="false" title="Click start and end bars to set loop range">Set Loop</button>
+        <button id="clearLoopBtn" class="btn btn-sm" type="button" hidden>Clear Loop</button>
+      </div>
+      <div class="chart-toolbar-right">
+        <span id="loopStatusHint" class="toolbar-hint">Click a bar to edit · Shift+click bars to set loop</span>
+      </div>
+    </div>
+
+    <section id="chartGrid" class="chart-grid" aria-label="Chord chart grid"></section>
+  </main>
+
+  <aside id="mixerDrawer" class="mixer-drawer" aria-label="Per-track style mixer" hidden>
+    <div class="mixer-header">
+      <div class="mixer-header-left">
+        <h2 class="mixer-title">Style Track Mixer</h2>
+        <span class="mixer-sub">Live edits apply identically to MIDI &amp; WAV export</span>
+      </div>
+      <div class="mixer-header-right">
+        <label class="fx-toggle-label">
+          <input id="globalFxToggle" type="checkbox" checked />
+          <span>Reverb / Chorus</span>
+        </label>
+        <button id="resetMixerBtn" class="btn btn-xs" type="button">Reset</button>
+        <button id="closeMixerBtn" class="btn btn-xs" type="button" aria-label="Close mixer">×</button>
+      </div>
+    </div>
+    <div id="mixerList" class="mixer-list"></div>
+  </aside>
+
+  <div id="chordPickerPopover" class="chord-picker" role="dialog" aria-label="Quick chord picker" hidden>
+    <div class="cp-header">
+      <span id="cpBarLabel" class="cp-title">Bar 1</span>
+      <div class="cp-preview" id="cpPreview">Cmaj7</div>
+      <button id="cpCloseBtn" class="btn-ghost-close" type="button" aria-label="Close chord picker">×</button>
+    </div>
+    <div class="cp-section-label">Root</div>
+    <div id="cpRootGrid" class="cp-grid cp-grid-6"></div>
+    <div class="cp-section-label">Quality</div>
+    <div id="cpQualityGrid" class="cp-grid cp-grid-5"></div>
+    <div class="cp-section-label">Slash Bass (optional)</div>
+    <div id="cpBassGrid" class="cp-grid cp-grid-7"></div>
+    <div class="cp-footer">
+      <button id="cpRepeatBtn" class="btn btn-xs" type="button">%</button>
+      <button id="cpNcBtn" class="btn btn-xs" type="button">N.C.</button>
+      <span class="cp-spacer"></span>
+      <button id="cpAppendBtn" class="btn btn-xs" type="button" title="Append chord to split this bar">+ Split</button>
+      <button id="cpApplyBtn" class="btn btn-primary btn-xs" type="button">Set Bar</button>
+    </div>
+  </div>
+
+  <div id="formPopover" class="chord-picker form-popover" role="dialog" aria-label="Repeats, endings and jumps" hidden>
+    <div class="cp-header">
+      <span id="fpBarLabel" class="cp-title">Bar 1</span>
+      <span class="cp-preview">Form</span>
+      <button id="fpCloseBtn" class="btn-ghost-close" type="button" aria-label="Close">×</button>
+    </div>
+    <label class="fp-row"><input id="fpRepeatStart" type="checkbox" /> <span>Repeat start <b>‖:</b></span></label>
+    <label class="fp-row"><span>Repeat end</span>
+      <select id="fpRepeatEnd" class="select-compact">
+        <option value="0">None</option>
+        <option value="2">:‖ (twice)</option>
+        <option value="3">:‖ ×3</option>
+        <option value="4">:‖ ×4</option>
+      </select>
+    </label>
+    <label class="fp-row"><span>Ending</span>
+      <select id="fpEnding" class="select-compact">
+        <option value="0">None</option>
+        <option value="1">1st</option>
+        <option value="2">2nd</option>
+        <option value="3">3rd</option>
+      </select>
+    </label>
+    <label class="fp-row"><input id="fpSegno" type="checkbox" /> <span>Segno <b>§</b> (D.S. returns here)</span></label>
+    <label class="fp-row"><input id="fpToCoda" type="checkbox" /> <span>To Coda <b>⊕</b> at the end of this bar</span></label>
+    <label class="fp-row"><input id="fpCoda" type="checkbox" /> <span>Coda <b>⊕</b> starts at this bar</span></label>
+    <label class="fp-row"><input id="fpFine" type="checkbox" /> <span>Fine at the end of this bar</span></label>
+    <label class="fp-row"><span>At the end of this bar</span>
+      <select id="fpJump" class="select-compact">
+        <option value="">No jump</option>
+        <option value="DC">D.C.</option>
+        <option value="DS">D.S.</option>
+        <option value="DC al Coda">D.C. al Coda</option>
+        <option value="DS al Coda">D.S. al Coda</option>
+        <option value="DC al Fine">D.C. al Fine</option>
+        <option value="DS al Fine">D.S. al Fine</option>
+        <option value="DC al 2nd Ending">D.C. al 2nd ending</option>
+        <option value="DC al 3rd Ending">D.C. al 3rd ending</option>
+      </select>
+    </label>
+    <p class="popover-hint">Every bar of an ending needs its number. You can also type <code>|:</code>, <code>:|</code>, <code>:|3</code> or <code>1.</code> with the chords.</p>
+  </div>
+
+  <div id="songsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="songsModalTitle" hidden>
+    <div class="modal-card songs-card">
+      <div class="modal-header">
+        <h2 id="songsModalTitle">Songs</h2>
+        <button id="songsCloseBtn" class="btn-ghost-close" type="button" aria-label="Close Songs">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="songs-toolbar">
+          <select id="songsListSelect" class="select-med" aria-label="Song list"></select>
+          <input id="songsSearch" class="songs-search" type="search" placeholder="Search title or composer" aria-label="Search songs" />
+          <button id="songsRemoveBtn" class="btn btn-xs" type="button" title="Remove this song list">Remove list</button>
+        </div>
+        <ul id="songsList" class="songs-list"></ul>
+        <div id="songsEmpty" class="songs-empty" hidden>No song lists yet. Import one from iReal Pro below.</div>
+
+        <h3>Import from iReal Pro</h3>
+        <p class="popover-hint">On the iReal Pro forums, right-click a song or playlist link and choose <em>Copy Link Address</em>, then paste it here. You can also save the forum page and open or drop the <code>.html</code> file.</p>
+        <textarea id="irealPasteBox" class="ireal-paste" rows="3" placeholder="irealb://…"></textarea>
+        <div class="popover-actions">
+          <button id="irealImportBtn" class="btn btn-primary btn-sm" type="button">Import</button>
+          <button id="irealFileBtn" class="btn btn-sm" type="button">Open saved page…</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="midiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="midiModalTitle" hidden>
+    <div class="modal-card songs-card">
+      <div class="modal-header">
+        <h2 id="midiModalTitle">MIDI</h2>
+        <button id="midiCloseBtn" class="btn-ghost-close" type="button" aria-label="Close MIDI">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="midiStatus" class="popover-note">MIDI is off.</div>
+        <div class="popover-actions">
+          <button id="midiEnableBtn" class="btn btn-primary btn-sm" type="button">Connect MIDI devices</button>
+        </div>
+
+        <h3>Where the band plays</h3>
+        <label class="popover-row">
+          <span>Sound</span>
+          <select id="midiOutputSelect" class="select-med" aria-label="Sound output">
+            <option value="">This computer</option>
+          </select>
+        </label>
+        <div class="popover-row">
+          <span>Bank for the instruments</span>
+          <span>MSB <input id="midiBankMsb" class="input-num input-bank" type="number" min="0" max="127" value="0" aria-label="Bank select MSB" />
+          LSB <input id="midiBankLsb" class="input-num input-bank" type="number" min="0" max="127" value="0" aria-label="Bank select LSB" /></span>
+        </div>
+        <label class="fp-row"><input id="midiUseStyleBank" type="checkbox" /> <span>Use the style's own bank numbers instead (Yamaha keyboards)</span></label>
+        <p class="popover-hint">On a MIDI instrument, drums play on channel 10 and the other parts on channels 11–16, so your own parts on channels 1–9 (including a split) are not changed. Set the instrument to receive on all channels. Master volume scales each part's volume there.</p>
+
+        <h3>Keyboard accompaniment</h3>
+        <p class="popover-hint">Press <strong>ACMP</strong> on the main screen, then play a chord with your left hand: the band starts on it and follows each new chord. Releasing the keys keeps the last chord. Tell the app which keys are the chord keys: the channel your keyboard's left-hand split sends on, or a split point on a single channel.</p>
+        <p class="popover-hint">How keys are read (the same as Simple Synth): one key is its major chord. A key added to a held key colors that chord; from C, D gives Csus2, E&flat; Cm, E C, F Csus4, F&sharp; Cdim, G C5, A&flat; A&flat;/C, A C6, B&flat; C7 and B Cmaj7. Two keys struck together are read the same way from the lower key, except that C with the F above is F5, like G below C. Three or more keys are recognized in any inversion; a key added to a chord you hold changes it (C-E-G plus B&flat; is C7), and a whole new chord struck while the old one is still held takes over.</p>
+        <label class="popover-row">
+          <span>Chords from</span>
+          <select id="midiKeysChannel" class="select-med" aria-label="MIDI channel of the chord keys"></select>
+        </label>
+        <label class="popover-row">
+          <span>Split</span>
+          <select id="midiKeysSplit" class="select-med" aria-label="Split point of the chord keys"></select>
+        </label>
+        <div id="midiKeysLast" class="popover-note">Last key: —</div>
+
+        <h3>Control surface</h3>
+        <p class="popover-hint">Click <strong>Learn</strong>, then move a knob or press a button on your controller. Buttons act when pressed.</p>
+        <div id="midiLastMsg" class="popover-note">Last message: —</div>
+        <table class="midi-table"><tbody id="midiMapBody"></tbody></table>
+        <div class="popover-actions">
+          <button id="midiClearAllBtn" class="btn btn-xs" type="button">Clear all</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="helpModalTitle">Simple Tracks — Quick Guide</h2>
+        <button id="helpCloseBtn" class="btn-ghost-close" type="button" aria-label="Close Help">×</button>
+      </div>
+      <div class="modal-body">
+        <h3>Playing &amp; Editing Charts</h3>
+        <ul>
+          <li><strong>Play / Stop:</strong> Press <kbd>Space</kbd> (when not typing in a bar).</li>
+          <li><strong>Edit Bars:</strong> Click any bar and type chords separated by spaces (e.g. <code>Dm7 G7</code> splits a bar into 2 beats each; three chords in 4/4 get 2 + 1 + 1 beats). Use <kbd>Tab</kbd>, <kbd>Enter</kbd>, or Arrow keys to move across bars. With Transpose on, you see and type chords in the transposed key.</li>
+          <li><strong>Supported Chords:</strong> Triads (<code>C</code>, <code>Cm</code>/<code>C-</code>/<code>Cmi</code>, <code>Cdim</code>, <code>Caug</code>, <code>Csus2</code>, <code>Csus4</code>, <code>C5</code>, <code>C6</code>, <code>Cm6</code>), sevenths (<code>Cmaj7</code>, <code>C7</code>, <code>Cm7</code>, <code>Cm(maj7)</code>, <code>Cm7b5</code>/<code>Cø</code>, <code>Cdim7</code>/<code>C°7</code>, <code>C7sus4</code>, <code>CΔ</code>), extensions &amp; alterations (<code>Cadd9</code>, <code>C9</code>, <code>Cmaj9</code>, <code>Cm9</code>, <code>C11</code>, <code>C13</code>, <code>C7b9</code>, <code>C7#9</code>, <code>C7#11</code>, <code>C7b13</code>, <code>C7alt</code>), slash chords (<code>C/E</code>, <code>Dm7/C</code>, <code>G7/B</code>), repeat (<code>%</code>), and no chord (<code>N.C.</code>).</li>
+          <li><strong>Section Variations:</strong> Click a bar's section badge (<code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>) to switch style variations between verse and chorus.</li>
+          <li><strong>Loop Any Turnaround:</strong> Click <strong>Set Loop</strong> or <kbd>Shift</kbd>+click start and end bars. A loop plays its bars straight through, without repeats or jumps.</li>
+          <li><strong>Repeats &amp; Endings:</strong> Click a bar's <strong>⋮</strong> button to set a repeat start <code>‖:</code>, a repeat end <code>:‖</code> (twice, ×3, ×4), 1st/2nd/3rd endings, Segno <code>§</code>, To Coda / Coda <code>⊕</code>, Fine, and jumps (D.C., D.S., al Coda, al Fine). Every bar inside an ending carries its number. While typing chords you can also add <code>|:</code>, <code>:|</code>, <code>:|3</code> or <code>1.</code>. As on most lead sheets, repeats are not taken again after a D.C. or D.S., and the last ending is played.</li>
+          <li><strong>Arranger buttons:</strong> Below the style strip, as on an arranger keyboard: <strong>Intro</strong> (press while stopped to arm it; it lights), <strong>A B C D</strong> (switch the style's main variation from the next bar; <strong>Chart</strong> goes back to the chart's section letters; the choice lasts until you stop), <strong>Fill</strong> (a fill in the next bar) and <strong>Ending</strong> (while playing: finish this bar, play the ending and stop; while stopped: arm the ending for Loop-off playback and exports). The sliders set master volume, drums, bass and chord parts, and reverb.</li>
+          <li><strong>Intro &amp; Ending:</strong> A style with its own intro or ending (many Yamaha <code>.sty</code> files) plays it on the key's tonic chord; otherwise the intro is the last four bars of the chart and the ending is one held tonic chord. An armed intro plays once at the start and in exports; an armed ending plays when Loop is off, and in exports.</li>
+        </ul>
+
+        <h3>MIDI controller &amp; MIDI instrument</h3>
+        <ul>
+          <li>In Chrome, Edge or Opera, click <strong>MIDI…</strong> and <strong>Connect MIDI devices</strong>. Use <strong>Learn</strong> to give knobs and buttons on your controller these jobs: tempo, master volume, reverb, drums/bass/chord volume, play/stop, start with intro, ending after the current bar, a fill in the next bar, variations A–D (from the next bar until you press <em>Follow chart</em> or stop), loop, transpose and tap tempo.</li>
+          <li>Under <strong>Where the band plays</strong>, pick a MIDI instrument to have it play the backing with its own GM sounds: drums on channel 10, other parts on channels 11–16.</li>
+        </ul>
+
+        <h3>Songs from iReal Pro</h3>
+        <ul>
+          <li>Click <strong>Songs…</strong>, paste an <code>irealb://</code> song or playlist link copied from the iReal Pro forums (or open a saved forum page), and pick a song. Chords, sections, repeats, endings, D.C./D.S./Coda, key, meter and tempo are imported, and a matching built-in style is chosen; an imported style you have loaded is kept when its meter fits.</li>
+          <li>Anything that could not be imported exactly (an unusual chord, a mid-song meter change) is listed in a red notice.</li>
+        </ul>
+
+        <h3>SoundFonts (.sf2) &amp; Styles (.sty / .mid)</h3>
+        <ul>
+          <li>Works immediately with a built-in Web Audio synth.</li>
+          <li>Load any General MIDI <code>.sf2</code> or <code>.sf3</code> SoundFont for realistic instruments. It is kept in this browser for offline use and also used for WAV export.</li>
+          <li>Your current chart is saved automatically in this browser; use <strong>Save</strong> to keep a <code>.strack</code> file.</li>
+          <li>Import Yamaha styles — <code>.sty</code>, and the same format under <code>.prs</code>, <code>.bcs</code>, <code>.sst</code>, <code>.fps</code>, <code>.pst</code> and <code>.pcs</code> (reads MIDI sections <code>SInt</code>, <code>Main A–D</code>, and optional <code>CASM</code>/<code>Ctab</code> source root) or Standard <code>.mid</code> loops. Click any channel's role badge in the <strong>Mixer</strong> to switch between <em>Drums</em>, <em>Bass</em>, and <em>Chord</em>.</li>
+        </ul>
+
+        <h3>Privacy &amp; Free Software License</h3>
+        <p class="license-block">
+          100% client-side and offline-first. No accounts, no tracking, no network requests.<br />
+          <strong>Simple Tracks</strong> · Part of the Simple Apps suite (<code>simple-apps.org</code>)<br />
+          Copyright &copy; 2026 Francisco Ruiz. Licensed under the <strong>GNU General Public License v3.0 or later (GPL-3.0-or-later)</strong>.<br />
+          SoundFont playback uses the same reader as Simple Synth, written in plain JavaScript; the app uses no third-party code.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <input id="sf2FileInput" type="file" accept=".sf2,.sf3" hidden />
+  <input id="styleFileInput" type="file" accept=".sty,.prs,.bcs,.sst,.fps,.pst,.pcs,.mid,.midi" hidden />
+  <input id="chartFileInput" type="file" accept=".strack,.json" hidden />
+  <input id="irealFileInput" type="file" accept=".html,.htm,.txt" hidden />
+
+  <script src="./style-engine.js"></script>
+  <script src="./ireal.js"></script>
+  <script src="./soundfont.js"></script>
+  <script src="./midi.js"></script>
+  <script src="./audio-engine.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    // Install-as-app manifest only when served from a web address (browsers refuse it on file://)
+    if (location.protocol !== 'file:') {
+      var m = document.createElement('link');
+      m.rel = 'manifest'; m.href = './manifest.webmanifest';
+      document.head.appendChild(m);
+    }
+  </script>
+</body>
+</html>
