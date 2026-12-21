@@ -211,7 +211,8 @@ const dom = {
   exportRepeatsSelect: document.getElementById('exportRepeatsSelect'),
   exportScopeSelect: document.getElementById('exportScopeSelect'),
   exportMidiBtn: document.getElementById('exportMidiBtn'),
-  exportWavBtn: document.getElementById('exportWavBtn'),
+  exportAudioBtn: document.getElementById('exportAudioBtn'),
+  exportFormatSelect: document.getElementById('exportFormatSelect'),
   wavProgressWrap: document.getElementById('wavProgressWrap'),
   wavProgressBar: document.getElementById('wavProgressBar'),
   wavProgressLabel: document.getElementById('wavProgressLabel'),
@@ -2065,17 +2066,20 @@ function handleExportMidi() {
   }
 }
 
-async function handleExportWav() {
+const AUDIO_TYPES = { wav: 'audio/wav', mp3: 'audio/mpeg', flac: 'audio/flac' };
+
+async function handleExportAudio() {
   if (state.exportingWav) return;
   state.exportingWav = true;
-  dom.exportWavBtn.disabled = true;
+  dom.exportAudioBtn.disabled = true;
   dom.wavProgressWrap.hidden = false;
   dom.wavProgressBar.style.width = '5%';
   dom.wavProgressLabel.textContent = 'Starting audio render…';
 
   try {
-    const opts = getExportOptions();
-    const result = await engine.exportWav(
+    const format = dom.exportFormatSelect.value;
+    const opts = { ...getExportOptions(), format };
+    const result = await engine.exportAudio(
       getSongStateSnapshot(),
       state.style,
       state.mixer,
@@ -2085,24 +2089,23 @@ async function handleExportWav() {
         dom.wavProgressLabel.textContent = label || 'Rendering…';
       }
     );
-    const wavBytes = result.bytes;
-    const blob = new Blob([wavBytes], { type: 'audio/wav' });
-    triggerDownload(blob, `${slugifyFilename(state.title)}.wav`);
+    const name = `${slugifyFilename(state.title)}.${format}`;
+    triggerDownload(new Blob([result.bytes], { type: AUDIO_TYPES[format] }), name);
     if (result.note) {
-      showToast(`Exported ${slugifyFilename(state.title)}.wav. ${result.note}`, 'error', 9000);
+      showToast(`Exported ${name}. ${result.note}`, 'error', 9000);
     } else {
-      showToast(`Exported ${slugifyFilename(state.title)}.wav (${formatBytes(wavBytes.byteLength)}).`, 'info', 4500);
+      showToast(`Exported ${name} (${formatBytes(result.bytes.byteLength)}).`, 'info', 4500);
     }
     setTimeout(() => {
       dom.wavProgressWrap.hidden = true;
       closeAllPopovers();
     }, 600);
   } catch (err) {
-    showToast(`WAV export failed: ${err?.message || err}`, 'error', 7000);
+    showToast(`Audio export failed: ${err?.message || err}`, 'error', 7000);
     dom.wavProgressWrap.hidden = true;
   } finally {
     state.exportingWav = false;
-    dom.exportWavBtn.disabled = false;
+    dom.exportAudioBtn.disabled = false;
   }
 }
 
@@ -2260,7 +2263,7 @@ function wireEvents() {
   });
 
   dom.exportMidiBtn.addEventListener('click', handleExportMidi);
-  dom.exportWavBtn.addEventListener('click', handleExportWav);
+  dom.exportAudioBtn.addEventListener('click', handleExportAudio);
 
   // Theme & Help
   dom.themeToggleBtn.addEventListener('click', () => {

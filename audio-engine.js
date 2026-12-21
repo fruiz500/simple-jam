@@ -410,7 +410,10 @@ class BuiltInSynth {
   }
 
   _trackVoice(nodes, gain, endTime) {
-    if (this.ctx instanceof OfflineAudioContext) return;
+    if (this.ctx instanceof OfflineAudioContext) {
+      if (this.finished) this.finished.push({ gain, end: endTime }); // unplugged once it has sounded
+      return;
+    }
     const entry = { nodes, gain, ch: this._curCh, pitch: this._curPitch, end: endTime };
     this.activeVoices.add(entry);
     const last = nodes[0];
@@ -1555,7 +1558,7 @@ class AudioEngine {
    * Offline WAV Rendering (OfflineAudioContext)
    * ----------------------------------------------------------------------- */
 
-  async exportWav(songState, style, mixerState, options = {}, onProgress = null) {
+  async exportAudio(songState, style, mixerState, options = {}, onProgress = null) {
     const sampleRate = 44100;
     const report = (pct, text) => {
       if (typeof onProgress === 'function') onProgress(clamp(pct, 0, 100), text);
@@ -1579,7 +1582,6 @@ class AudioEngine {
     const offlineCtx = new OfflineAudioContext(2, totalFrames, sampleRate);
     const sfNotes = await this._prepareSoundFont(compiled.channelConfigs, this.ctx || offlineCtx);
 
-    report(25, 'Synthesizing offline audio…');
     const offlineSynth = new BuiltInSynth(offlineCtx);
     offlineSynth.sf = this.sfPlayer;
 
@@ -1587,27 +1589,50 @@ class AudioEngine {
       offlineSynth.applyChannelConfig(cfg, 0);
     }
 
-    const events = compiled.events;
-    for (let i = 0; i < events.length; i++) {
-      const ev = events[i];
-      if (ev.type !== 'note') continue;
-      offlineSynth.scheduleNote(
-        ev.channel,
-        ev.pitch,
-        ev.velocity,
-        0.02 + ev.timeSec,
-        ev.durationSec,
-        ev.role
-      );
+    // Set up the notes a little ahead of the render, and unplug them once they have sounded.
+    // Setting up the whole song at once makes the render time grow with the square of its length.
+    const notes = compiled.events.filter((ev) => ev.type === 'note').sort((a, b) => a.timeSec - b.timeSec);
+    const WINDOW = 0.5;
+    const canPause = typeof offlineCtx.suspend === 'function'; // not in Firefox: all notes at once
+    let next = 0;
+    const scheduleUpTo = (limit) => {
+      for (; next < notes.length && 0.02 + notes[next].timeSec < limit; next++) {
+        const ev = notes[next];
+        offlineSynth.scheduleNote(ev.channel, ev.pitch, ev.velocity, 0.02 + ev.timeSec, ev.durationSec, ev.role);
+      }
+    };
+
+    report(25, 'Rendering stereo mix…');
+    if (canPause) {
+      offlineSynth.finished = [];
+      scheduleUpTo(2 * WINDOW);
+      for (let t = WINDOW; t < totalDuration - 0.05; t += WINDOW) {
+        offlineCtx.suspend(t).then(() => {
+          offlineSynth.finished = offlineSynth.finished.filter((v) => {
+            if (v.end + 0.1 >= t) return true;
+            v.gain.disconnect();
+            return false;
+          });
+          scheduleUpTo(t + 2 * WINDOW);
+          report(25 + (t / totalDuration) * 45, `Rendering stereo mix… ${Math.round((t / totalDuration) * 100)}%`);
+          offlineCtx.resume();
+        });
+      }
+    } else {
+      scheduleUpTo(Infinity);
     }
 
-    report(55, 'Rendering stereo mix…');
     const rendered = await offlineCtx.startRendering();
-    report(90, 'Encoding 16-bit PCM WAV…');
-    const wavBytes = encodeAudioBufferToWav(rendered);
+    const format = options.format || 'wav';
+    report(70, `Encoding ${format.toUpperCase()}…`);
+    const encoding = (done) => report(70 + done * 28, `Encoding ${format.toUpperCase()}…`);
+    let bytes;
+    if (format === 'mp3') bytes = await window.SimpleJamEncoders.encodeMp3(rendered, encoding);
+    else if (format === 'flac') bytes = await window.SimpleJamEncoders.encodeFlac(rendered, encoding);
+    else bytes = encodeAudioBufferToWav(rendered);
     report(100, 'Done');
     return {
-      bytes: wavBytes,
+      bytes,
       usedSoundFont: Boolean(this.sfPlayer),
       note: sfNotes.length ? `SoundFont: ${sfNotes.join('; ')}.` : ''
     };

@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-const CACHE_NAME = 'simple-jam-v20';
+const CACHE_NAME = 'simple-jam-v22';
 
 const CORE_ASSETS = [
   './',
@@ -29,7 +29,9 @@ const CORE_ASSETS = [
   './icon.svg',
   './soundfont.js',
   './ireal.js',
-  './midi.js'
+  './midi.js',
+  './encoders.js',
+  './lib/lame.min.js'
 ];
 
 self.addEventListener('install', (event) => {

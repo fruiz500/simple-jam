@@ -113,7 +113,7 @@
       </div>
 
       <div class="popover-anchor">
-        <button id="exportMenuBtn" class="btn btn-sm" type="button" title="Export MIDI or WAV">Export ▾</button>
+        <button id="exportMenuBtn" class="btn btn-sm" type="button" title="Export MIDI or audio">Export ▾</button>
         <div id="exportPopover" class="popover-panel" hidden>
           <div class="popover-title">Export Track</div>
           <label class="popover-row">
@@ -132,9 +132,17 @@
               <option value="loop">Active Loop</option>
             </select>
           </label>
+          <label class="popover-row">
+            <span>Audio format</span>
+            <select id="exportFormatSelect" class="select-compact">
+              <option value="mp3">MP3 (192 kbps)</option>
+              <option value="flac">FLAC (lossless)</option>
+              <option value="wav" selected>WAV (uncompressed)</option>
+            </select>
+          </label>
           <div class="popover-actions">
             <button id="exportMidiBtn" class="btn btn-sm" type="button">Export MIDI (.mid)</button>
-            <button id="exportWavBtn" class="btn btn-primary btn-sm" type="button">Export WAV (.wav)</button>
+            <button id="exportAudioBtn" class="btn btn-primary btn-sm" type="button">Export Audio</button>
           </div>
           <div id="wavProgressWrap" class="progress-wrap" hidden>
             <div class="progress-track"><div id="wavProgressBar" class="progress-bar"></div></div>
@@ -251,7 +259,7 @@
     <div class="mixer-header">
       <div class="mixer-header-left">
         <h2 class="mixer-title">Style Track Mixer</h2>
-        <span class="mixer-sub">Live edits apply identically to MIDI &amp; WAV export</span>
+        <span class="mixer-sub">Live edits apply identically to MIDI &amp; audio export</span>
       </div>
       <div class="mixer-header-right">
         <label class="fx-toggle-label">
@@ -443,7 +451,7 @@
         <h3>SoundFonts (.sf2) &amp; Styles (.sty / .mid)</h3>
         <ul>
           <li>Works immediately with a built-in Web Audio synth.</li>
-          <li>Load any General MIDI <code>.sf2</code> or <code>.sf3</code> SoundFont for realistic instruments. It is kept in this browser for offline use and also used for WAV export.</li>
+          <li>Load any General MIDI <code>.sf2</code> or <code>.sf3</code> SoundFont for realistic instruments. It is kept in this browser for offline use and also used for audio export (WAV, MP3 or FLAC).</li>
           <li>Your current chart is saved automatically in this browser; use <strong>Save</strong> to keep a <code>.json</code> file.</li>
           <li>Import Yamaha styles — <code>.sty</code>, and the same format under <code>.prs</code>, <code>.bcs</code>, <code>.sst</code>, <code>.fps</code>, <code>.pst</code> and <code>.pcs</code> (reads MIDI sections <code>SInt</code>, <code>Main A–D</code>, and optional <code>CASM</code>/<code>Ctab</code> source root) or Standard <code>.mid</code> loops. Click any channel's role badge in the <strong>Mixer</strong> to switch between <em>Drums</em>, <em>Bass</em>, and <em>Chord</em>.</li>
         </ul>
@@ -453,7 +461,7 @@
           100% client-side and offline-first. No accounts, no tracking, no network requests.<br />
           <strong>Simple Jam</strong> · Part of the Simple Apps suite (<code>simple-apps.org</code>)<br />
           Copyright &copy; 2026 Francisco Ruiz. Licensed under the <strong>GNU General Public License v3.0 or later (GPL-3.0-or-later)</strong>.<br />
-          SoundFont playback uses the same reader as Simple Synth, written in plain JavaScript; the app uses no third-party code.
+          SoundFont playback uses the same reader as Simple Synth, written in plain JavaScript. MP3 export uses the <code>lamejs</code> library (LGPL), included with the app; there is no other third-party code.
         </p>
       </div>
     </div>
@@ -468,6 +476,8 @@
   <script src="./ireal.js"></script>
   <script src="./soundfont.js"></script>
   <script src="./midi.js"></script>
+  <script src="./lib/lame.min.js"></script>
+  <script src="./encoders.js"></script>
   <script src="./audio-engine.js"></script>
   <script src="./app.js"></script>
   <script>
