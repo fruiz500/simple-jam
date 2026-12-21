@@ -1,6 +1,6 @@
 {
-  "name": "Simple Tracks",
-  "short_name": "Simple Tracks",
+  "name": "Simple Jam",
+  "short_name": "Simple Jam",
   "description": "Free, offline-first backing track generator for musical improvisation.",
   "start_url": "./index.html",
   "scope": "./",

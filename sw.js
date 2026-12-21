@@ -1,5 +1,5 @@
 /*
- * Simple Tracks — sw.js (Offline-First Service Worker)
+ * Simple Jam — sw.js (Offline-First Service Worker)
  * Copyright (C) 2026 Francisco Ruiz
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-const CACHE_NAME = 'simple-tracks-v17';
+const CACHE_NAME = 'simple-jam-v20';
 
 const CORE_ASSETS = [
   './',

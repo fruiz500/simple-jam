@@ -1,5 +1,5 @@
 /*
- * Simple Tracks — audio-engine.js
+ * Simple Jam — audio-engine.js
  * Copyright (C) 2026 Francisco Ruiz
  *
  * This program is free software: you can redistribute it and/or modify

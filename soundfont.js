@@ -1,4 +1,4 @@
-/* Simple Tracks — soundfont.js: plays .sf2 / .sf3 SoundFonts with plain Web Audio nodes.
+/* Simple Jam — soundfont.js: plays .sf2 / .sf3 SoundFonts with plain Web Audio nodes.
  * Copyright (C) 2026 Francisco Ruiz. GNU GPL v3 or later.
  *
  * Adapted from Simple Synth's soundfont.js: the RIFF reader, the preset -> instrument ->

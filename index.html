@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Simple Tracks — Offline-First Backing Track Generator (simple-apps.org)
+  Simple Jam — Offline-First Backing Track Generator (simple-apps.org)
   Copyright (C) 2026 Francisco Ruiz
 
   This program is free software: you can redistribute it and/or modify
@@ -21,8 +21,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="Simple Tracks — Free, offline-first backing track generator for musical improvisation." />
-  <title>Simple Tracks — Backing Track Generator</title>
+  <meta name="description" content="Simple Jam — Free, offline-first backing track generator for musical improvisation." />
+  <title>Simple Jam — Backing Track Generator</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -30,14 +30,14 @@
   <div id="dropOverlay" class="drop-overlay" hidden>
     <div class="drop-overlay-card">
       <div class="drop-overlay-title">Drop file to load</div>
-      <div class="drop-overlay-sub">.sf2 / .sf3 SoundFont · .sty / .prs / .mid Style · .strack Chart · iReal Pro page (.html)</div>
+      <div class="drop-overlay-sub">.sf2 / .sf3 SoundFont · .sty / .prs / .mid Style · .json or .strack Chart · iReal Pro page (.html)</div>
     </div>
   </div>
 
   <header class="app-header">
     <div class="header-group header-brand">
       <img src="./icon.svg" alt="" class="brand-icon" width="26" height="26" />
-      <h1 class="brand-title">Simple Tracks</h1>
+      <h1 class="brand-title">Simple Jam</h1>
     </div>
 
     <div class="header-group header-transport">
@@ -68,6 +68,19 @@
         </select>
       </div>
 
+      <div class="control-cluster" title="The chart's meter (time signature). The style must be in the same meter">
+        <span class="cluster-label">Meter</span>
+        <label for="meterSelect" class="sr-only">Meter</label>
+        <select id="meterSelect" class="select-compact" aria-label="Chart meter">
+          <option value="2/4">2/4</option>
+          <option value="3/4">3/4</option>
+          <option value="4/4">4/4</option>
+          <option value="5/4">5/4</option>
+          <option value="6/8">6/8</option>
+          <option value="12/8">12/8</option>
+        </select>
+      </div>
+
       <div class="control-cluster" title="Transpose (all non-drum tracks)">
         <span class="cluster-label">Trans</span>
         <button id="transDownBtn" class="btn btn-xs" type="button" aria-label="Transpose down 1 semitone">-1</button>
@@ -95,8 +108,8 @@
       </div>
 
       <div class="btn-group">
-        <button id="saveChartBtn" class="btn btn-sm" type="button" title="Save chart (.strack)">Save</button>
-        <button id="loadChartBtn" class="btn btn-sm" type="button" title="Open chart (.strack)">Load</button>
+        <button id="saveChartBtn" class="btn btn-sm" type="button" title="Save chart (.json)">Save</button>
+        <button id="loadChartBtn" class="btn btn-sm" type="button" title="Open chart (.json or .strack)">Load</button>
       </div>
 
       <div class="popover-anchor">
@@ -218,6 +231,8 @@
 
     <div class="chart-toolbar">
       <div class="chart-toolbar-left">
+        <button id="undoBtn" class="btn btn-sm" type="button" title="Undo the last change to the chart (Cmd+Z / Ctrl+Z)" aria-label="Undo" disabled>&#8630; Undo</button>
+        <button id="redoBtn" class="btn btn-sm" type="button" title="Redo (Shift+Cmd+Z / Ctrl+Y)" aria-label="Redo" disabled>&#8631; Redo</button>
         <button id="addBarsBtn" class="btn btn-sm" type="button">+ Add 4 Bars</button>
         <button id="dupSectionBtn" class="btn btn-sm" type="button" title="Duplicate the last 4 bars or current section">Duplicate Section</button>
         <button id="setLoopModeBtn" class="btn btn-sm btn-toggle" type="button" aria-pressed="false" title="Click start and end bars to set loop range">Set Loop</button>
@@ -228,6 +243,7 @@
       </div>
     </div>
 
+    <div id="meterWarning" class="meter-warning" role="alert" hidden></div>
     <section id="chartGrid" class="chart-grid" aria-label="Chord chart grid"></section>
   </main>
 
@@ -393,7 +409,7 @@
   <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="helpModalTitle">Simple Tracks — Quick Guide</h2>
+        <h2 id="helpModalTitle">Simple Jam — Quick Guide</h2>
         <button id="helpCloseBtn" class="btn-ghost-close" type="button" aria-label="Close Help">×</button>
       </div>
       <div class="modal-body">
@@ -402,6 +418,9 @@
           <li><strong>Play / Stop:</strong> Press <kbd>Space</kbd> (when not typing in a bar).</li>
           <li><strong>Edit Bars:</strong> Click any bar and type chords separated by spaces (e.g. <code>Dm7 G7</code> splits a bar into 2 beats each; three chords in 4/4 get 2 + 1 + 1 beats). Use <kbd>Tab</kbd>, <kbd>Enter</kbd>, or Arrow keys to move across bars. With Transpose on, you see and type chords in the transposed key.</li>
           <li><strong>Supported Chords:</strong> Triads (<code>C</code>, <code>Cm</code>/<code>C-</code>/<code>Cmi</code>, <code>Cdim</code>, <code>Caug</code>, <code>Csus2</code>, <code>Csus4</code>, <code>C5</code>, <code>C6</code>, <code>Cm6</code>), sevenths (<code>Cmaj7</code>, <code>C7</code>, <code>Cm7</code>, <code>Cm(maj7)</code>, <code>Cm7b5</code>/<code>Cø</code>, <code>Cdim7</code>/<code>C°7</code>, <code>C7sus4</code>, <code>CΔ</code>), extensions &amp; alterations (<code>Cadd9</code>, <code>C9</code>, <code>Cmaj9</code>, <code>Cm9</code>, <code>C11</code>, <code>C13</code>, <code>C7b9</code>, <code>C7#9</code>, <code>C7#11</code>, <code>C7b13</code>, <code>C7alt</code>), slash chords (<code>C/E</code>, <code>Dm7/C</code>, <code>G7/B</code>), repeat (<code>%</code>), and no chord (<code>N.C.</code>).</li>
+          <li><strong>Start fresh:</strong> pick <strong>Init (blank chart)</strong> at the top of the Samples menu: eight bars in C major, in the meter of the current style. Undo brings back the chart you had.</li>
+          <li><strong>Undo / Redo:</strong> the <strong>&#8630; Undo</strong> and <strong>&#8631; Redo</strong> buttons above the chart, or <kbd>Cmd</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>Z</kbd> (<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> on Windows), step back through the last 100 changes to the chart: chords, bars, sections, repeats and endings, the title, key, meter and loop range, and loading another chart or song. Changes made within about half a second count as one step. Tempo, transpose, style and mixer settings are not part of the chart and are not undone. While you are typing in a bar, the keys undo the typing instead.</li>
+          <li><strong>Key and meter:</strong> both belong to the chart. Any style plays in any key, because the band follows the chords. A style plays only its own meter, though: if the chart's <strong>Meter</strong> and the style's differ, a red notice says so and the band plays the style's bars. Choose a style in the chart's meter, or change the meter.</li>
           <li><strong>Section Variations:</strong> Click a bar's section badge (<code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>) to switch style variations between verse and chorus.</li>
           <li><strong>Loop Any Turnaround:</strong> Click <strong>Set Loop</strong> or <kbd>Shift</kbd>+click start and end bars. A loop plays its bars straight through, without repeats or jumps.</li>
           <li><strong>Repeats &amp; Endings:</strong> Click a bar's <strong>⋮</strong> button to set a repeat start <code>‖:</code>, a repeat end <code>:‖</code> (twice, ×3, ×4), 1st/2nd/3rd endings, Segno <code>§</code>, To Coda / Coda <code>⊕</code>, Fine, and jumps (D.C., D.S., al Coda, al Fine). Every bar inside an ending carries its number. While typing chords you can also add <code>|:</code>, <code>:|</code>, <code>:|3</code> or <code>1.</code>. As on most lead sheets, repeats are not taken again after a D.C. or D.S., and the last ending is played.</li>
@@ -425,14 +444,14 @@
         <ul>
           <li>Works immediately with a built-in Web Audio synth.</li>
           <li>Load any General MIDI <code>.sf2</code> or <code>.sf3</code> SoundFont for realistic instruments. It is kept in this browser for offline use and also used for WAV export.</li>
-          <li>Your current chart is saved automatically in this browser; use <strong>Save</strong> to keep a <code>.strack</code> file.</li>
+          <li>Your current chart is saved automatically in this browser; use <strong>Save</strong> to keep a <code>.json</code> file.</li>
           <li>Import Yamaha styles — <code>.sty</code>, and the same format under <code>.prs</code>, <code>.bcs</code>, <code>.sst</code>, <code>.fps</code>, <code>.pst</code> and <code>.pcs</code> (reads MIDI sections <code>SInt</code>, <code>Main A–D</code>, and optional <code>CASM</code>/<code>Ctab</code> source root) or Standard <code>.mid</code> loops. Click any channel's role badge in the <strong>Mixer</strong> to switch between <em>Drums</em>, <em>Bass</em>, and <em>Chord</em>.</li>
         </ul>
 
         <h3>Privacy &amp; Free Software License</h3>
         <p class="license-block">
           100% client-side and offline-first. No accounts, no tracking, no network requests.<br />
-          <strong>Simple Tracks</strong> · Part of the Simple Apps suite (<code>simple-apps.org</code>)<br />
+          <strong>Simple Jam</strong> · Part of the Simple Apps suite (<code>simple-apps.org</code>)<br />
           Copyright &copy; 2026 Francisco Ruiz. Licensed under the <strong>GNU General Public License v3.0 or later (GPL-3.0-or-later)</strong>.<br />
           SoundFont playback uses the same reader as Simple Synth, written in plain JavaScript; the app uses no third-party code.
         </p>

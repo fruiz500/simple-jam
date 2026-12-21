@@ -1,5 +1,5 @@
 /*
- * Simple Tracks — style-engine.js
+ * Simple Jam — style-engine.js
  * Copyright (C) 2026 Francisco Ruiz
  *
  * This program is free software: you can redistribute it and/or modify
@@ -2217,7 +2217,7 @@ function buildMidiFile(songState, style, mixerState, options = {}) {
   const tracks = [];
 
   const metaEvents = [];
-  const title = (songState.title || 'Simple Tracks').slice(0, 80);
+  const title = (songState.title || 'Simple Jam').slice(0, 80);
   metaEvents.push({ tick: 0, order: 0, bytes: textMetaBytes(0x03, title) });
 
   const meter = getMeterInfo(style.timeSig);

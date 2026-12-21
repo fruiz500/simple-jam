@@ -1,5 +1,5 @@
 /*
- * Simple Tracks — app.js
+ * Simple Jam — app.js
  * Copyright (C) 2026 Francisco Ruiz
  *
  * This program is free software: you can redistribute it and/or modify
@@ -83,6 +83,7 @@ const state = {
   title: 'Jazz ii-V-I Turnaround in C',
   keyPc: 0,
   keyMode: 'major',
+  chartMeter: [4, 4], // the chart's own time signature; the style must match it
   bpm: 132,
   transpose: 0,
   loopEnabled: true,
@@ -224,6 +225,10 @@ const dom = {
   sourceRootSelect: document.getElementById('sourceRootSelect'),
   casmBadge: document.getElementById('casmBadge'),
   sampleChartSelect: document.getElementById('sampleChartSelect'),
+  meterSelect: document.getElementById('meterSelect'),
+  meterWarning: document.getElementById('meterWarning'),
+  undoBtn: document.getElementById('undoBtn'),
+  redoBtn: document.getElementById('redoBtn'),
   mixerToggleBtn: document.getElementById('mixerToggleBtn'),
   mixerCount: document.getElementById('mixerCount'),
 
@@ -298,7 +303,7 @@ function hideToast() {
   if (toastTimer) clearTimeout(toastTimer);
 }
 
-function slugifyFilename(title, fallback = 'simple-tracks') {
+function slugifyFilename(title, fallback = 'simple-jam') {
   const clean = (title || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -340,7 +345,118 @@ function getSongStateSnapshot() {
 }
 
 function maxSlotsPerBar() {
-  return getMeterInfo(state.style?.timeSig).maxSlots;
+  return getMeterInfo(state.chartMeter).maxSlots;
+}
+
+/* =========================================================================
+ * Chart meter and Undo / Redo
+ * ========================================================================= */
+
+const sameMeter = (x, y) => Array.isArray(x) && Array.isArray(y) && x[0] === y[0] && x[1] === y[1];
+
+/** The chart is written in its own meter; a style can only play its own. Shown in red when they differ. */
+function updateMeterWarning() {
+  const cm = state.chartMeter, sm = state.style?.timeSig || [4, 4];
+  const bad = !sameMeter(cm, sm);
+  dom.meterWarning.hidden = !bad;
+  dom.timeSigBadge.classList.toggle('meta-pill-bad', bad);
+  if (bad) {
+    dom.meterWarning.textContent = `This chart is in ${cm.join('/')}, but the style "${state.style.name}" is in ${sm.join('/')}: ` +
+      `the band plays its own ${sm.join('/')} bars. Choose a ${cm.join('/')} style, or change the chart's meter.`;
+  }
+}
+
+// Every change to the chart is caught when it is autosaved (600 ms after the last edit), so a
+// burst of typing is one step. Tempo, transpose, style and mixer are not chart content.
+const UNDO_LIMIT = 100;
+const undoStack = [];
+const redoStack = [];
+let undoCommitted = null;
+
+function chartSnapshot() {
+  return JSON.stringify({
+    title: state.title, keyPc: state.keyPc, keyMode: state.keyMode, chartMeter: state.chartMeter,
+    bars: state.bars, loopStart: state.loopStart, loopEnd: state.loopEnd
+  });
+}
+
+function commitUndoStep() {
+  const now = chartSnapshot();
+  if (undoCommitted === null) { undoCommitted = now; updateUndoButtons(); return; }
+  if (now === undoCommitted) return;
+  undoStack.push(undoCommitted);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack.length = 0;
+  undoCommitted = now;
+  updateUndoButtons();
+}
+
+function updateUndoButtons() {
+  dom.undoBtn.disabled = undoStack.length === 0;
+  dom.redoBtn.disabled = redoStack.length === 0;
+}
+
+function restoreSnapshot(json) {
+  const s = JSON.parse(json);
+  state.title = s.title;
+  state.keyPc = s.keyPc;
+  state.keyMode = s.keyMode;
+  state.chartMeter = s.chartMeter;
+  state.bars = s.bars;
+  state.loopStart = s.loopStart;
+  state.loopEnd = s.loopEnd;
+  state.editingBarIndex = null;
+  state.loopPickMode = false;
+  state.loopPickAnchor = null;
+  if (state.playheadBar >= state.bars.length) state.playheadBar = 0;
+  undoCommitted = json;
+  updateHeaderAndMeta();
+  renderChartGrid();
+  updateStandChordBanner();
+  syncLivePlayback();
+}
+
+function undoChart() {
+  if (state.editingBarIndex !== null) closeAnyBarEditor();
+  commitUndoStep(); // an edit still waiting for its autosave counts first
+  if (!undoStack.length) return;
+  redoStack.push(undoCommitted);
+  restoreSnapshot(undoStack.pop());
+  updateUndoButtons();
+}
+
+function redoChart() {
+  if (state.editingBarIndex !== null) closeAnyBarEditor();
+  commitUndoStep();
+  if (!redoStack.length) return;
+  undoStack.push(undoCommitted);
+  restoreSnapshot(redoStack.pop());
+  updateUndoButtons();
+}
+
+function closeAnyBarEditor() {
+  state.editingBarIndex = null;
+}
+
+/** Init: a blank chart to start from (undo brings the last one back). */
+function initChart() {
+  state.title = 'Untitled Chart';
+  state.keyPc = 0;
+  state.keyMode = 'major';
+  state.chartMeter = (state.style?.timeSig || [4, 4]).slice();
+  state.transpose = 0;
+  state.loopStart = null;
+  state.loopEnd = null;
+  state.loopPickMode = false;
+  state.loopPickAnchor = null;
+  state.bars = Array.from({ length: 8 }, (_, i) => ({ section: i === 0 ? 'A' : '', chords: [i === 0 ? 'C' : '%'] }));
+  state.editingBarIndex = null;
+  state.playheadBar = 0;
+  state.playheadSlot = 0;
+  updateHeaderAndMeta();
+  renderChartGrid();
+  updateStandChordBanner();
+  syncLivePlayback();
 }
 
 /* Chords are stored as written (untransposed). When Transpose is active, the user
@@ -379,7 +495,7 @@ function buildChartPayload() {
     keyPc: state.keyPc,
     keyMode: state.keyMode,
     bpm: state.bpm,
-    timeSig: state.style.timeSig,
+    timeSig: state.chartMeter,
     transpose: state.transpose,
     loopEnabled: state.loopEnabled,
     countInEnabled: state.countInEnabled,
@@ -398,6 +514,7 @@ function buildChartPayload() {
 
 function saveSessionNow() {
   autosaveTimer = null;
+  commitUndoStep();
   try {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(buildChartPayload()));
   } catch (_e) {
@@ -464,7 +581,7 @@ function populateStaticSelects() {
   });
 
   // Sample charts dropdown
-  dom.sampleChartSelect.innerHTML = '<option value="">Sample Charts…</option>';
+  dom.sampleChartSelect.innerHTML = '<option value="">Sample Charts…</option><option value="__init">Init (blank chart)</option>';
   for (const sc of SAMPLE_CHARTS) {
     const opt = document.createElement('option');
     opt.value = sc.id;
@@ -554,8 +671,10 @@ function updateHeaderAndMeta() {
     ? `${effKey.label} (${state.transpose > 0 ? '+' : ''}${state.transpose})`
     : effKey.label;
 
-  const ts = state.style?.timeSig || [4, 4];
+  const ts = state.chartMeter;
   dom.timeSigBadge.textContent = `${ts[0]}/${ts[1]}`;
+  dom.meterSelect.value = ts.join('/');
+  updateMeterWarning();
 
   // Style custom source-root bar visibility
   const isCustom = !state.style.isBuiltIn;
@@ -789,6 +908,19 @@ function renderChartGrid() {
     const actions = document.createElement('div');
     actions.className = 'bar-actions';
 
+    // Quick chord picker button
+    const pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'bar-mini-btn';
+    pickBtn.textContent = '♪';
+    pickBtn.title = 'Open quick chord picker';
+    pickBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openChordPicker(barIdx, cell);
+    });
+    actions.appendChild(pickBtn);
+
+
     // Split bar slots button
     const splitBtn = document.createElement('button');
     splitBtn.type = 'button';
@@ -823,18 +955,6 @@ function renderChartGrid() {
       openFormPopover(barIdx, cell);
     });
     actions.appendChild(formBtn);
-
-    // Quick chord picker button
-    const pickBtn = document.createElement('button');
-    pickBtn.type = 'button';
-    pickBtn.className = 'bar-mini-btn';
-    pickBtn.textContent = '♪';
-    pickBtn.title = 'Open quick chord picker';
-    pickBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openChordPicker(barIdx, cell);
-    });
-    actions.appendChild(pickBtn);
 
     // Delete bar button
     if (state.bars.length > 1) {
@@ -1774,6 +1894,7 @@ function loadSampleChart(sampleId) {
   state.loopPickAnchor = null;
   state.sourceRootOverride = null;
   state.style = getPresetStyleById(sc.styleId);
+  state.chartMeter = (sc.timeSig || state.style.timeSig).slice();
   state.mixer = { globalEffects: true, channels: {} };
   state.bars = sc.bars.map((b) => ({ section: b.section || '', chords: b.chords.slice() }));
   state.playheadBar = 0;
@@ -1840,8 +1961,8 @@ function saveStrackChart() {
   const payload = buildChartPayload();
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
-  triggerDownload(blob, `${slugifyFilename(state.title)}.strack`);
-  showToast(`Saved chart ${slugifyFilename(state.title)}.strack.`, 'info', 3500);
+  triggerDownload(blob, `${slugifyFilename(state.title)}.json`);
+  showToast(`Saved chart ${slugifyFilename(state.title)}.json.`, 'info', 3500);
 }
 
 async function loadStrackChart(file) {
@@ -1886,10 +2007,20 @@ function applyChartData(data, fallbackTitle = 'Untitled Chart') {
       channels: data.mixer?.channels ? JSON.parse(JSON.stringify(data.mixer.channels)) : {}
     };
 
-    state.bars = data.bars.map((b) => ({
-      section: typeof b.section === 'string' ? b.section : '',
-      chords: Array.isArray(b.chords) && b.chords.length > 0 ? b.chords.map(String) : ['%']
-    }));
+    state.bars = data.bars.map((b) => {
+      const bar = {
+        section: typeof b.section === 'string' ? b.section : '',
+        chords: Array.isArray(b.chords) && b.chords.length > 0 ? b.chords.map(String) : ['%']
+      };
+      // repeats, endings and jumps are part of the chart too
+      for (const k of ['repeatStart', 'segno', 'toCoda', 'coda', 'fine']) if (b[k]) bar[k] = true;
+      if (Number.isInteger(b.repeatEnd) && b.repeatEnd > 0) bar.repeatEnd = b.repeatEnd;
+      if (Number.isInteger(b.ending) && b.ending >= 1 && b.ending <= 3) bar.ending = b.ending;
+      if (typeof b.jump === 'string' && b.jump) bar.jump = b.jump;
+      return bar;
+    });
+    const tsOk = Array.isArray(data.timeSig) && data.timeSig.length === 2 && getMeterInfo(data.timeSig);
+    state.chartMeter = tsOk ? [Number(data.timeSig[0]), Number(data.timeSig[1])] : (state.style.timeSig || [4, 4]).slice();
 
     state.playheadBar = 0;
     state.playheadSlot = 0;
@@ -2042,6 +2173,22 @@ function wireEvents() {
     syncLivePlayback();
   });
 
+  dom.meterSelect.addEventListener('change', () => {
+    const [n, d] = dom.meterSelect.value.split('/').map(Number);
+    state.chartMeter = [n, d];
+    const maxS = maxSlotsPerBar();
+    const crowded = state.bars.map((b, i) => (b.chords.length > maxS ? i + 1 : 0)).filter(Boolean);
+    if (crowded.length) {
+      showToast(`A ${n}/${d} bar holds at most ${maxS} chords: bar${crowded.length > 1 ? 's' : ''} ${crowded.slice(0, 8).join(', ')}${crowded.length > 8 ? '…' : ''} ha${crowded.length > 1 ? 've' : 's'} more, and the extra chords are not played.`, 'error', 7000);
+    }
+    updateHeaderAndMeta();
+    renderChartGrid();
+    syncLivePlayback();
+  });
+
+  dom.undoBtn.addEventListener('click', undoChart);
+  dom.redoBtn.addEventListener('click', redoChart);
+
   dom.transDownBtn.addEventListener('click', () => {
     state.transpose = clamp(state.transpose - 1, -12, 12);
     updateHeaderAndMeta();
@@ -2169,7 +2316,10 @@ function wireEvents() {
 
   dom.sampleChartSelect.addEventListener('change', () => {
     const id = dom.sampleChartSelect.value;
-    if (id) {
+    if (id === '__init') {
+      initChart();
+      dom.sampleChartSelect.value = '';
+    } else if (id) {
       loadSampleChart(id);
       dom.sampleChartSelect.value = '';
     }
@@ -2344,6 +2494,16 @@ function wireEvents() {
         updateHeaderAndMeta();
         renderChartGrid();
       }
+      return;
+    }
+
+    // Undo / Redo: Cmd+Z / Shift+Cmd+Z on a Mac, Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) elsewhere.
+    // Inside a text box the browser's own text undo applies instead.
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+      e.preventDefault();
+      if (e.key === 'y' || e.key === 'Y' || e.shiftKey) redoChart(); else undoChart();
       return;
     }
 
@@ -2847,7 +3007,6 @@ function importIRealText(text, sourceName = '') {
 function loadIRealSong(song) {
   const notes = [...song.warnings];
   const { mapStyle } = window.SimpleTracksIReal;
-  const sameMeter = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
   let style;
   if (state.customStyle && state.style === state.customStyle && sameMeter(state.style.timeSig, song.timeSig)) {
     style = state.style; // keep the imported style the user chose
@@ -2855,10 +3014,7 @@ function loadIRealSong(song) {
     style = mapStyle(song.iStyle, song.timeSig);
     state.mixer = { globalEffects: true, channels: {} };
   }
-  if (!sameMeter(style.timeSig, song.timeSig)) {
-    notes.push(`the song is in ${song.timeSig.join('/')} but no ${song.timeSig.join('/')} style is available, so it plays in ${style.timeSig.join('/')}`);
-  }
-  const maxS = getMeterInfo(style.timeSig).maxSlots;
+  const maxS = getMeterInfo(song.timeSig).maxSlots;
   if (song.bars.some((b) => b.chords.length > maxS)) {
     notes.push(`some bars have more than ${maxS} chords; the extra ones are not played`);
   }
@@ -2868,6 +3024,7 @@ function loadIRealSong(song) {
   state.keyMode = song.keyMode;
   state.transpose = 0;
   state.style = style;
+  state.chartMeter = song.timeSig.slice();
   state.bpm = song.bpm || style.defaultBpm || state.bpm;
   state.loopStart = null;
   state.loopEnd = null;

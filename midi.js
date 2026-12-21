@@ -1,4 +1,4 @@
-/* Simple Tracks — midi.js: control surfaces over Web MIDI (Chrome, Edge, Opera).
+/* Simple Jam — midi.js: control surfaces over Web MIDI (Chrome, Edge, Opera).
  * Copyright (C) 2026 Francisco Ruiz. GNU GPL v3 or later.
  *
  * Reads Control Change messages from every connected MIDI input and maps them to app

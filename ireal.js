@@ -1,4 +1,4 @@
-/* Simple Tracks — ireal.js: imports iReal Pro songs and playlists (irealb:// links).
+/* Simple Jam — ireal.js: imports iReal Pro songs and playlists (irealb:// links).
  * Copyright (C) 2026 Francisco Ruiz. GNU GPL v3 or later.
  *
  * The irealb:// format is not published; this follows the reading worked out by
@@ -41,7 +41,7 @@ function safeDecode(s) {
   }
 }
 
-// ---------- Chord symbols: iReal -> Simple Tracks ----------
+// ---------- Chord symbols: iReal -> Simple Jam ----------
 const QUALITY_MAP = [
   [/^-b6$/, 'm#5'],
   [/^7susadd3$/, '7sus'],
